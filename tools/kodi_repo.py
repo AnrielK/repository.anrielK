@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sestaví Kodi repozitář (zips/ + addons.xml + addons.xml.md5) z doplňku ve zdrojovém repu.
+"""Sestaví Kodi repozitář (zips/ + addons.xml + addons.xml.md5) z doplňků ve zdrojových repech.
 
-  python tools/kodi_repo.py build --src CESTA_KE_ZDROJI --out DIR [--force]
-      přidá ZIP aktuální verze doplňku (+ ZIPy z extras/ a repozitářový doplněk)
+  python tools/kodi_repo.py build --src CESTA_KE_ZDROJI [--src DALSI ...] --out DIR [--force]
+      přidá ZIP aktuální verze každého doplňku (+ ZIPy z extras/ a repozitářový doplněk)
       do DIR a přegeneruje addons.xml + md5. Hotovou verzi nepřepisuje (kromě --force),
       takže opakované spuštění nic nemění.
 
@@ -168,16 +168,15 @@ def generate_index(out):
 
 
 def cmd_build(a):
-    src = Path(a.src).resolve()
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    z = build_zip(src, out, a.force)
+    built = [build_zip(Path(s).resolve(), out, a.force) for s in (a.src or [str(TOOL_ROOT)])]
     add_extras(out)
     add_repo_addon(out, a.base)
     write_listing(out)
     generate_index(out)
     (out / ".nojekyll").write_text("", encoding="utf-8")
-    print(f"OK: addons.xml, addons.xml.md5 ({z.name})")
+    print(f"OK: addons.xml, addons.xml.md5 ({', '.join(z.name for z in built)})")
 
 
 def cmd_repo_addon(a):
@@ -190,7 +189,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--src", default=str(TOOL_ROOT), help="cesta ke zdrojovému repu doplňku")
+    b.add_argument("--src", action="append", help="cesta ke zdrojovému repu doplňku (lze opakovat)")
     b.add_argument("--out", required=True)
     b.add_argument("--base", default=DEFAULT_BASE)
     b.add_argument("--force", action="store_true", help="přepsat ZIP i při stejné verzi")

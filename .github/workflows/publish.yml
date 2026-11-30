@@ -1,6 +1,6 @@
 name: Publish Kodi repo
 
-# Sestaví ZIPy z AnrielK/plugin.video.stream-cinema-2 (větev main) a zapíše je sem.
+# Sestaví ZIPy z AnrielK/plugin.video.stream-cinema-2 a AnrielK/skin.estuary.scc (větev main) a zapíše je sem.
 # Běží každých 30 minut, ručně (Run workflow; volba "force" přepíše i stejnou verzi)
 # a při změně tools/ nebo extras/. Nová verze se publikuje po zvýšení version v addon.xml.
 # Pokud by bylo zdrojové repo soukromé, přidej secret SRC_TOKEN (Contents: Read) a
@@ -39,20 +39,27 @@ jobs:
           ref: main
           path: src
 
+      - uses: actions/checkout@v4
+        with:
+          repository: AnrielK/skin.estuary.scc
+          ref: main
+          path: src-skin
+
       - name: Sestav repozitář
         env:
           FORCE: ${{ inputs.force }}
         run: |
           ARGS=""
           [ "$FORCE" = "true" ] && ARGS="--force"
-          python3 repo/tools/kodi_repo.py build --src src --out repo $ARGS
+          python3 repo/tools/kodi_repo.py build --src src --src src-skin --out repo $ARGS
 
       - name: Publikuj
         working-directory: repo
         run: |
           git add -A
           if git diff --cached --quiet; then echo "Beze změn"; exit 0; fi
-          VERSION=$(grep -m1 -o '<addon [^>]*version="[^"]*"' ../src/addon.xml | sed 's/.*version="//;s/"//')
+          ver() { grep -m1 -o '<addon [^>]*version="[^"]*"' "$1" | sed 's/.*version="//;s/"//'; }
+          VERSION="$(ver ../src/addon.xml), skin $(ver ../src-skin/addon.xml)"
           git -c user.name="github-actions" -c user.email="actions@users.noreply.github.com" \
             commit -q -m "Publish ${VERSION}"
           git push origin HEAD
